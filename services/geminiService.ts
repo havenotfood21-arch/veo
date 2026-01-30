@@ -7,16 +7,16 @@ const PROMPT_SCHEMA = {
   properties: {
     segmentIndex: { type: Type.INTEGER },
     timestamp: { type: Type.STRING },
-    visualPrompt: { type: Type.STRING, description: "Mô tả cảnh quay cực kỳ chi tiết bằng tiếng Anh (để tương thích các AI tạo video), tập trung vào chủ thể, hành động và bối cảnh." },
-    style: { type: Type.STRING, description: "Phong cách nghệ thuật." },
-    lighting: { type: Type.STRING, description: "Chi tiết ánh sáng." },
-    cameraMovement: { type: Type.STRING, description: "Chi tiết kỹ thuật camera." },
-    mood: { type: Type.STRING, description: "Không khí chủ đạo." },
-    subjectAction: { type: Type.STRING, description: "Hành động của đối tượng." },
-    environment: { type: Type.STRING, description: "Môi trường xung quanh." },
-    negativePrompt: { type: Type.STRING, description: "Các yếu tố cần tránh." },
-    technicalDetails: { type: Type.STRING, description: "Thông số kỹ thuật bổ sung." },
-    vietnameseSummary: { type: Type.STRING, description: "Tóm tắt nội dung cảnh quay bằng tiếng Việt cho người dùng." }
+    visualPrompt: { type: Type.STRING, description: "Highly detailed visual prompt in English for AI video generation (Runway, Sora, Kling)." },
+    style: { type: Type.STRING },
+    lighting: { type: Type.STRING },
+    cameraMovement: { type: Type.STRING },
+    mood: { type: Type.STRING },
+    subjectAction: { type: Type.STRING },
+    environment: { type: Type.STRING },
+    negativePrompt: { type: Type.STRING },
+    technicalDetails: { type: Type.STRING },
+    vietnameseSummary: { type: Type.STRING, description: "Tóm tắt cảnh quay bằng tiếng Việt cho người dùng." }
   },
   required: [
     "segmentIndex", 
@@ -35,16 +35,16 @@ const PROMPT_SCHEMA = {
 };
 
 export const analyzeSegment = async (
-  apiKey: string,
   base64Audio: string,
   index: number,
   timestamp: string,
   selectedStyle: EditStyle
 ): Promise<VideoPromptResult & { vietnameseSummary: string }> => {
-  const ai = new GoogleGenAI({ apiKey });
+  // Always create a new instance to ensure freshest environment state
+  const ai = new GoogleGenAI({ apiKey: process.env.API_KEY as string });
   
   const styleFocus = selectedStyle.detailedInstruction 
-    ? `TECHNICAL STYLE REQUIREMENTS: ${selectedStyle.detailedInstruction}` 
+    ? `TECHNICAL STYLE: ${selectedStyle.detailedInstruction}` 
     : `STYLE: ${selectedStyle.name}`;
 
   const response = await ai.models.generateContent({
@@ -58,18 +58,15 @@ export const analyzeSegment = async (
           },
         },
         {
-          text: `You are an expert Film Director and Prompt Engineer for AI Video models like Sora, Kling, and Runway. 
-          Analyze this 8-second audio segment (Segment #${index}, ${timestamp}). 
+          text: `You are a World-Class Film Director. Analyze this 8-second audio (Segment #${index}, ${timestamp}).
           
           ${styleFocus}
           
           TASK:
-          1. Listen to the voice, emotion, and narrative.
-          2. Create a highly detailed visual prompt in ENGLISH (optimized for AI video generation).
-          3. Ensure the visual matches the mood and rhythm of the speech.
-          4. Include lighting, camera angles, and textures consistent with the style.
-          5. Provide a brief Vietnamese summary of what the scene looks like for the user.
-          6. Output in JSON format.`
+          1. Extract the core emotion and narrative from the voice.
+          2. Create a dense, descriptive visual prompt in ENGLISH.
+          3. Provide a clear VIETNAMESE summary for the user.
+          4. Output strictly in JSON format.`
         },
       ],
     },
@@ -80,7 +77,7 @@ export const analyzeSegment = async (
   });
 
   const text = response.text;
-  if (!text) throw new Error("Không nhận được phản hồi từ AI");
+  if (!text) throw new Error("No response from AI");
   
   return JSON.parse(text);
 };
